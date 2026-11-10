@@ -61,6 +61,16 @@ gtfs-zone-wifi-viz (viz.wifi.gtfs.zone)
 - Anonymous: no login, no device id; each upload carries only a random
   session UUID.
 - IP addresses are used for rate limiting and never stored.
+- Boarding and alighting are the trip stops that bracket the recorded
+  part, so a session can start and end mid-segment. Stops and the samples
+  within 300 m of the trip line are projected onto it:
+  - boarding: the last stop at or before the earliest on-line sample when
+    it is within 300 m behind, else a stop within 300 m ahead of it, else
+    the last stop before it
+  - alighting: the rider's pick when it comes after boarding, else the
+    first stop at or after the furthest on-line sample
+  - with no sample on the line nothing is queued, and the rider picks
+    another vehicle
 - The app trims each session to the trip (boarding to alighting stop) and
   stations before upload:
   - trip: from the first sample within 300 m of the boarding stop to the
@@ -109,9 +119,24 @@ gtfs-zone-wifi-viz (viz.wifi.gtfs.zone)
 
 ### Trip identification
 
-- v1: manual pick from nearby departures via the
-  [Transitous](https://transitous.org) API, plus an optional car number and
-  class.
+- One Start button: recording starts at once, before anything is asked.
+- "What are you on?", refreshed every 30 s from the latest sample:
+  - vehicles from [Transitous](https://transitous.org)
+    `/api/v6/map/trips` in a box of +-500 m and a window of +-2 min (zoom
+    16, so buses and trams are included). Segments more than 300 m away, or
+    more than 100 degrees off the heading of two recent samples over 50 m
+    apart, are dropped. Score is the distance to the line plus half the
+    distance to where the vehicle should be by its times; one entry per
+    trip, top 8
+  - departures in the next 30 min from a stop within 150 m
+  - "at a station", which makes it a station session
+  - "decide later"
+- After a vehicle pick, an optional "where are you getting off?" with "not
+  sure" as the default. Car number and class are optional, on the session
+  screen.
+- A session can be identified after the fact: after End, candidates come
+  from up to 3 points of the recorded trace (each at its sample time), and
+  Submit stays disabled until a vehicle or station is picked.
 - Sessions store the raw Transitous ids (trip, route, stops) plus the GTFS
   feed, trip, route, agency and stop ids and service date derived from them,
   so they survive a change in the Transitous id format. The id formats are
@@ -137,8 +162,8 @@ gtfs-zone-wifi-viz (viz.wifi.gtfs.zone)
 
 ### Stations
 
-- A station session is started by hand at a stop picked from nearby
-  Transitous stops, and carries the station checklist.
+- A station session is a recording marked "at a station", at a stop
+  picked from nearby Transitous stops, and carries the station checklist.
 - Only samples within 150 m of the picked stop count toward it.
 - Station aggregates are keyed by the stop id (the parent station when
   Transitous gives one).
